@@ -10,6 +10,46 @@ The main use case is to rapidly accelerate debugging and incident resolution. In
 This project is built for a hackathon to showcase a practical and powerful application of modern AI. It solves a real-world, persistent problem for developers by leveraging the advanced capabilities of the Google Gemini API, including a sophisticated client-side implementation of Retrieval-Augmented Generation (RAG).
 
 ---
+## 🚀 Getting Started: Running Locally
+
+Follow these instructions to set up and run the logX+ application on your local machine for development and testing.
+
+### Prerequisites
+
+*   You must have [Node.js](https://nodejs.org/) (version 18 or newer) and `npm` installed.
+*   You need a **Google Gemini API Key**. You can obtain one from [Google AI Studio](https://aistudio.google.com/app/apikey).
+
+### Step 1: Install Dependencies
+
+Navigate to the project's root directory in your terminal and run the following command to install all the necessary packages:
+
+```bash
+npm install
+```
+
+### Step 2: Set Up Your Gemini API Key
+
+The application requires your Gemini API key to function.
+
+1.  In the root directory of the project, create a new file named `.env`.
+2.  Open the `.env` file and add your API key in the following format, replacing `YOUR_API_KEY_HERE` with your actual secret key:
+
+    ```env
+    VITE_GEMINI_API_KEY="YOUR_API_KEY_HERE"
+    ```
+    > **Note:** The `VITE_` prefix is required for security reasons in Vite projects to expose variables to the client-side code.
+
+### Step 3: Run the Application
+
+Once the dependencies are installed and your API key is set, you can start the development server:
+
+```bash
+npm run dev
+```
+
+This will launch the application. You can now open your web browser and navigate to the local address provided in your terminal (usually `http://localhost:5173` or similar).
+
+---
 
 ## ⚙️ How It Works (Step by Step)
 
