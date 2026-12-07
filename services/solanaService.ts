@@ -1,36 +1,22 @@
+const textEncoder = new TextEncoder();
+const HEX_BYTES = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, '0'));
+const BASE58_ALPHABET = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 
-// This service simulates the Solana interaction.
-// In a real-world app, this would involve a secure backend service to handle transactions.
-
-/**
- * Creates a SHA-256 hash of the given text.
- * @param text The text to hash.
- * @returns A hex string representation of the hash.
- */
 export const createReportHash = async (text: string): Promise<string> => {
-  const encoder = new TextEncoder();
-  const data = encoder.encode(text);
-  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-  return hashHex;
+  const hashBuffer = await crypto.subtle.digest('SHA-256', textEncoder.encode(text));
+  const bytes = new Uint8Array(hashBuffer);
+  let hex = '';
+  for (let i = 0; i < bytes.length; i++) {
+    hex += HEX_BYTES[bytes[i]];
+  }
+  return hex;
 };
 
-/**
- * Simulates pushing the report hash to the Solana devnet.
- * @param reportHash The SHA-256 hash of the report.
- * @returns A promise that resolves with a fake transaction signature.
- */
-export const verifyOnSolana = async (reportHash: string): Promise<string> => {
-  console.log(`Simulating transaction for hash: ${reportHash}`);
-  
-  // Simulate network latency
-  await new Promise(resolve => setTimeout(resolve, 2000));
-
-  // Generate a plausible but fake transaction signature for demonstration
-  // Real signatures are 64 bytes, base58 encoded.
-  const fakeSignature = 'FAKE_SIG_' + Array(44).fill(0).map(() => '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'[Math.floor(Math.random() * 58)]).join('');
-  
-  console.log(`Generated fake Solana transaction signature: ${fakeSignature}`);
-  return fakeSignature;
+export const verifyOnSolana = async (_reportHash: string): Promise<string> => {
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+  let sig = 'FAKE_SIG_';
+  for (let i = 0; i < 44; i++) {
+    sig += BASE58_ALPHABET[Math.floor(Math.random() * BASE58_ALPHABET.length)];
+  }
+  return sig;
 };

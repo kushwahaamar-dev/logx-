@@ -1,78 +1,82 @@
-import { GoogleGenAI, Type } from "@google/genai";
-import { AnalysisResult, Message } from '../types';
+import { GoogleGenAI, Type } from '@google/genai';
+import type { AnalysisResult, Message } from '../types';
 
-const API_KEY = process.env.API_KEY;
+let aiClient: GoogleGenAI | null = null;
 
-if (!API_KEY) {
-  throw new Error("API_KEY environment variable not set.");
-}
-
-const ai = new GoogleGenAI({ apiKey: API_KEY });
+const getClient = (): GoogleGenAI => {
+  if (aiClient) return aiClient;
+  const apiKey = process.env.API_KEY;
+  if (!apiKey) throw new Error('API_KEY environment variable not set.');
+  aiClient = new GoogleGenAI({ apiKey });
+  return aiClient;
+};
 
 const analysisSchema = {
   type: Type.OBJECT,
   properties: {
     summary: {
       type: Type.STRING,
-      description: "A concise, plain-English summary of the log analysis, highlighting the core issue.",
+      description: 'A concise, plain-English summary of the log analysis, highlighting the core issue.',
     },
     root_cause_chain: {
       type: Type.ARRAY,
-      description: "A chronological sequence of events leading to the root cause. Start from the initial trigger.",
+      description: 'A chronological sequence of events leading to the root cause. Start from the initial trigger.',
       items: {
         type: Type.OBJECT,
         properties: {
-          step: { type: Type.INTEGER, description: "Sequential step number." },
-          description: { type: Type.STRING, description: "Description of the event or state." },
-          type: { type: Type.STRING, description: "Type of node: Event, Process, Condition, or RootCause." },
+          step: { type: Type.INTEGER, description: 'Sequential step number.' },
+          description: { type: Type.STRING, description: 'Description of the event or state.' },
+          type: { type: Type.STRING, description: 'Type of node: Event, Process, Condition, or RootCause.' },
         },
-        required: ["step", "description", "type"],
+        required: ['step', 'description', 'type'],
       },
     },
     error_breakdown: {
       type: Type.ARRAY,
-      description: "A list of error categories and their respective counts.",
+      description: 'A list of error categories and their respective counts.',
       items: {
         type: Type.OBJECT,
         properties: {
-          category: {
-            type: Type.STRING,
-            description: "The name of the error category (e.g., 'Authentication Error', 'Database Timeout')."
-          },
-          count: {
-            type: Type.INTEGER,
-            description: "The number of occurrences for this error category."
-          },
+          category: { type: Type.STRING, description: "The name of the error category (e.g., 'Authentication Error', 'Database Timeout')." },
+          count: { type: Type.INTEGER, description: 'The number of occurrences for this error category.' },
         },
-        required: ["category", "count"],
+        required: ['category', 'count'],
       },
     },
     recommendations: {
       type: Type.ARRAY,
-      description: "A list of actionable recommendations to fix the issues.",
+      description: 'A list of actionable recommendations to fix the issues.',
       items: {
         type: Type.OBJECT,
         properties: {
-          id: { type: Type.INTEGER, description: "Unique ID for the recommendation." },
-          text: { type: Type.STRING, description: "The recommendation text." },
-          is_critical: { type: Type.BOOLEAN, description: "True if this is a critical, high-priority fix." },
+          id: { type: Type.INTEGER, description: 'Unique ID for the recommendation.' },
+          text: { type: Type.STRING, description: 'The recommendation text.' },
+          is_critical: { type: Type.BOOLEAN, description: 'True if this is a critical, high-priority fix.' },
         },
-        required: ["id", "text", "is_critical"],
+        required: ['id', 'text', 'is_critical'],
       },
     },
   },
-  required: ["summary", "root_cause_chain", "error_breakdown", "recommendations"],
+  required: ['summary', 'root_cause_chain', 'error_breakdown', 'recommendations'],
+};
+
+const SYSTEM_INSTRUCTION =
+  'You are an expert system administrator and developer. Your goal is to help the user solve technical issues from their logs. Be clear, concise, and provide step-by-step instructions. Ask clarifying questions when needed.';
+
+export const buildChatContents = (history: Message[], context?: string) => {
+  const lastIdx = history.length - 1;
+  return history.map((msg, i) => {
+    const text =
+      context && i === lastIdx && msg.role === 'user'
+        ? `\nBased on the following historical context, please answer the user's question.\n---\nRETRIEVED CONTEXT:\n${context}\n---\nUSER'S QUESTION: "${msg.text}"\n`
+        : msg.text;
+    return { role: msg.role, parts: [{ text }] };
+  });
 };
 
 export const analyzeLogs = async (logContent: string, context?: string): Promise<AnalysisResult> => {
-  const contextPrompt = context 
-    ? `
-For additional context, here is information retrieved from similar past incidents. Use this to inform your analysis and recommendations for the new logs.
----
-RETRIEVED CONTEXT:
-${context}
----
-` 
+  const contextPrompt = context
+    ? `\nFor additional context, here is information retrieved from similar past incidents. Use this to inform your analysis and recommendations for the new logs.\n---\nRETRIEVED CONTEXT:\n${context}\n---\n`
     : '';
 
   const prompt = `
@@ -88,58 +92,27 @@ ${context}
   `;
 
   try {
-    const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+    const response = await getClient().models.generateContent({
+      model: 'gemini-2.5-flash',
       contents: prompt,
       config: {
-        responseMimeType: "application/json",
+        responseMimeType: 'application/json',
         responseSchema: analysisSchema,
-        temperature: 0.1, // Set low temperature for more deterministic and consistent output
+        temperature: 0.1,
       },
     });
-
-    const jsonText = response.text.trim();
-    return JSON.parse(jsonText) as AnalysisResult;
+    return JSON.parse(response.text.trim()) as AnalysisResult;
   } catch (error) {
-    console.error("Error analyzing logs with Gemini:", error);
-    throw new Error("Failed to analyze logs. The AI model may be overloaded or the input is invalid.");
+    console.error('Error analyzing logs with Gemini:', error);
+    throw new Error('Failed to analyze logs. The AI model may be overloaded or the input is invalid.');
   }
 };
 
 export async function* continueChatStream(history: Message[], context?: string): AsyncGenerator<string> {
-  const systemInstruction = 'You are an expert system administrator and developer. Your goal is to help the user solve technical issues from their logs. Be clear, concise, and provide step-by-step instructions. Ask clarifying questions when needed.';
-
-  // Deep copy of the history to avoid mutating the original array passed from the App state
-  const contents = JSON.parse(JSON.stringify(history)).map((msg: Message) => ({
-    role: msg.role,
-    parts: [{ text: msg.text }],
-  }));
-
-  // If context is available, augment the last user message with it.
-  if (context && contents.length > 0) {
-    const lastMessage = contents[contents.length - 1];
-    if (lastMessage.role === 'user') {
-      const originalUserText = lastMessage.parts[0].text;
-      
-      const augmentedPrompt = `
-Based on the following historical context, please answer the user's question.
----
-RETRIEVED CONTEXT:
-${context}
----
-USER'S QUESTION: "${originalUserText}"
-`;
-      
-      lastMessage.parts[0].text = augmentedPrompt;
-    }
-  }
-
-  const stream = await ai.models.generateContentStream({
+  const stream = await getClient().models.generateContentStream({
     model: 'gemini-2.5-flash',
-    contents: contents, // This now contains the augmented user message
-    config: {
-      systemInstruction: systemInstruction,
-    }
+    contents: buildChatContents(history, context),
+    config: { systemInstruction: SYSTEM_INSTRUCTION },
   });
 
   for await (const chunk of stream) {
