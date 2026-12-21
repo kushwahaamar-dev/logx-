@@ -167,3 +167,14 @@ This project is an ideal fit for a hackathon for several key reasons:
 ## ✅ Conclusion
 
 In short, **logX+ is an intelligent assistant that turns the chaos of raw logs into clarity.** It empowers developers to debug faster, understand complex systems more easily, and resolve issues with greater confidence. By combining a polished user interface with an advanced, RAG-powered AI engine, it demonstrates the future of developer tooling.
+
+## Running the checks
+
+```bash
+npm install
+npm test
+pip install z3-solver
+python verify/invariants.py
+```
+
+`verify/invariants.py` uses the Z3 solver to check the core logic.
