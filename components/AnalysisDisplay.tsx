@@ -55,16 +55,9 @@ export const AnalysisDisplay: React.FC<AnalysisDisplayProps> = ({ result, onReco
         {transactionId && (
           <div className="mt-4 p-3 bg-green-50 border border-green-200 rounded-md">
             <p className="text-sm text-green-800">
-              <strong>Verification Successful!</strong> Solana (devnet) Transaction ID:
+              <strong>Simulated anchor only.</strong> Nothing was written to Solana; this placeholder ID has no transaction on the explorer:
             </p>
-            <a 
-              href={`https://explorer.solana.com/tx/${transactionId}?cluster=devnet`} 
-              target="_blank" 
-              rel="noopener noreferrer" 
-              className="text-xs text-green-700 font-mono break-all hover:underline"
-            >
-              {transactionId}
-            </a>
+            <span className="text-xs text-green-700 font-mono break-all">{transactionId}</span>
           </div>
         )}
         {verificationError && (

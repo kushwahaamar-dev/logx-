@@ -3,7 +3,7 @@
 Formal verification of core domain invariants for logX+ using Z3.
 
 Each invariant is checked by asserting its negation and verifying UNSAT.
-For the latent ErrorChart negative-count bug found during overhaul, we also
+For the earlier ErrorChart negative-count bug, we also
 show Z3 producing a concrete counterexample on the pre-fix model and proving
 UNSAT on the fixed aggregateErrorBreakdown model.
 """
@@ -40,7 +40,7 @@ def verify_history_capacity_and_context() -> None:
     h = Int("history_len")
     raw = Int("raw_loaded_len")
 
-    # 1a. Inductive step for saveLogEntry: next_len = min(50, h + 1)
+    # Inductive step for saveLogEntry: next_len = min(50, h + 1)
     next_save = If(h + 1 > MAX_HISTORY_SIZE, MAX_HISTORY_SIZE, h + 1)
     s = Solver()
     s.add(h >= 0, h <= MAX_HISTORY_SIZE)
@@ -48,7 +48,7 @@ def verify_history_capacity_and_context() -> None:
     s.add(Not(And(next_save >= 1, next_save <= MAX_HISTORY_SIZE)))
     prove("vectorDB.saveLogEntry preserves 1 <= len <= 50", s)
 
-    # 1b. Inductive step for load from storage: clamped to [0, 50]
+    # Inductive step for load from storage: clamped to [0, 50]
     loaded = If(raw <= 0, 0, If(raw > MAX_HISTORY_SIZE, MAX_HISTORY_SIZE, raw))
     has_ctx = loaded > 0
     s2 = Solver()
