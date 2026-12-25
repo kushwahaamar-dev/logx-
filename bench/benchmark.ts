@@ -75,7 +75,6 @@ function summarize(timesMs: number[]) {
 }
 
 async function bench(name: string, trials: number, iterations: number, fn: () => void | Promise<void>) {
-  // Warmup
   for (let w = 0; w < 2; w++) {
     await fn();
   }
@@ -92,7 +91,6 @@ async function bench(name: string, trials: number, iterations: number, fn: () =>
   return stats;
 }
 
-// Seed 50 full entries into vectorDB
 vectorDB.clearLogHistory();
 for (let i = 0; i < 50; i++) {
   vectorDB.saveLogEntry(makeSampleLog(i), makeSampleResult(i));
@@ -100,7 +98,6 @@ for (let i = 0; i < 50; i++) {
 
 const TRIALS = 15;
 
-// 1. findRelevantContext hot path
 await bench('findRelevantContext (50 entries)', TRIALS, 200, () => {
   let sink = 0;
   for (let i = 0; i < 200; i++) {
@@ -110,7 +107,6 @@ await bench('findRelevantContext (50 entries)', TRIALS, 200, () => {
   if (sink === 0) throw new Error('unexpected empty context');
 });
 
-// 2. saveLogEntry hot path
 const sampleLog = makeSampleLog(99);
 const sampleRes = makeSampleResult(99);
 await bench('saveLogEntry (at cap=50)', TRIALS, 50, () => {
@@ -119,31 +115,13 @@ await bench('saveLogEntry (at cap=50)', TRIALS, 50, () => {
   }
 });
 
-// 3. Chat contents preparation hot path
 const chatHistory: Message[] = Array.from({ length: 40 }, (_, i) => ({
   role: i % 2 === 0 ? 'user' : 'model',
   text: `Message ${i}: ` + 'Detailed stack trace and remediation steps for database timeout. '.repeat(40),
 }));
 const contextStr = 'Incident Summary: DB timeout\nRecommendations: Add exponential backoff';
 
-const buildChatContentsFn =
-  typeof (gemini as Record<string, unknown>).buildChatContents === 'function'
-    ? ((gemini as Record<string, unknown>).buildChatContents as (h: Message[], c?: string) => unknown[])
-    : (history: Message[], context?: string) => {
-        // Exact baseline implementation from services/geminiService.ts lines 113-135
-        const contents = JSON.parse(JSON.stringify(history)).map((msg: Message) => ({
-          role: msg.role,
-          parts: [{ text: msg.text }],
-        }));
-        if (context && contents.length > 0) {
-          const lastMessage = contents[contents.length - 1];
-          if (lastMessage.role === 'user') {
-            const originalUserText = lastMessage.parts[0].text;
-            lastMessage.parts[0].text = `\nBased on the following historical context, please answer the user's question.\n---\nRETRIEVED CONTEXT:\n${context}\n---\nUSER'S QUESTION: "${originalUserText}"\n`;
-          }
-        }
-        return contents;
-      };
+const buildChatContentsFn = gemini.buildChatContents;
 
 await bench('buildChatContents (40 msgs)', TRIALS, 500, () => {
   let sink = 0;

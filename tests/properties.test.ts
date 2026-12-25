@@ -1,12 +1,6 @@
 /**
- * Randomized property-based tests for logX+ core domain logic.
- *
- * Git bug-history audit:
- *   The repository history contains 3 commits (54dc170, 71b1803, a23cb5d) and
- *   0 bug-fix commits. These properties cover the core domain invariants and
- *   two latent bugs discovered during overhaul:
- *   1. Non-array JSON in localStorage crashing saveLogEntry/getLogHistory.
- *   2. Negative/NaN counts and duplicate categories distorting ErrorChart totals.
+ * Randomized property tests for the core domain logic. Also guards non-array JSON in
+ * localStorage and negative/NaN/duplicate counts in aggregateErrorBreakdown.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -168,11 +162,9 @@ test('property: aggregateErrorBreakdown conserves valid counts, deduplicates, an
 
     const { chartData, totalErrors } = aggregateErrorBreakdown(raw);
 
-    // Unique category names
     const uniqueNames = new Set(chartData.map((d) => d.name));
     assert.equal(uniqueNames.size, chartData.length);
 
-    // Non-negative integer values & exact sum conservation
     let sum = 0;
     for (const datum of chartData) {
       assert.ok(Number.isInteger(datum.value) && datum.value >= 0);
@@ -208,18 +200,14 @@ test('property: sortRootCauseChain is monotonic, length-preserving, idempotent, 
 
     const sorted = sortRootCauseChain(input);
 
-    // Non-mutation of input
     assert.deepEqual(input, snapshot);
 
-    // Length preservation
     assert.equal(sorted.length, input.length);
 
-    // Non-decreasing step order
     for (let i = 1; i < sorted.length; i++) {
       assert.ok(sorted[i - 1].step <= sorted[i].step);
     }
 
-    // Idempotence
     assert.deepEqual(sortRootCauseChain(sorted), sorted);
   }
 });
@@ -238,7 +226,6 @@ test('property: buildChatContents preserves roles, never mutates input, and augm
 
     const contents = buildChatContents(history, context);
 
-    // Non-mutation & length preservation
     assert.deepEqual(history, snapshot);
     assert.equal(contents.length, history.length);
 
